@@ -15,6 +15,7 @@ unsafe extern "C" {
     fn socket(domain:i32, socket_type:i32, protocol:i32) -> i32;
     fn connect(sockfd:i32, addr: *const SockAddrIn, addrlen:u32) -> i32;
     fn close(fd:i32) -> i32;
+    fn getsockname(sockfd:i32, addr: *mut SockAddrIn, addrlen: *mut u32) -> i32;
 }
 
 // declare const
@@ -31,6 +32,14 @@ enum PortState {
 }
 
 fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
+    let mut local_addr = SockAddrIn {
+        sin_family: 0,
+        sin_port: 0,
+        sin_addr: 0,
+        sin_zero: [0; 8]
+        };
+    let mut addr_len: u32 = size_of::<SockAddrIn>() as u32;
+
     let fd:i32 = unsafe { socket(AF_INET, SOCK_STREAM, 0) };
 
     if fd == -1 {
@@ -55,7 +64,16 @@ fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
             _ => Err(err)
         }
     } else {
-        Ok(PortState::Open)
+        let res_local_addr = unsafe { getsockname(fd, &mut local_addr, &mut addr_len)};
+        if res_local_addr == -1 {
+            Err(Error::last_os_error())
+        } 
+        // TCP self-connect: the kernel picked the target port as our source port
+        else if (local_addr.sin_addr == addr.sin_addr) && (local_addr.sin_port == addr.sin_port){
+            Ok(PortState::Closed)
+        } else {
+            Ok(PortState::Open)
+        }
     };
     
     // close the connection
