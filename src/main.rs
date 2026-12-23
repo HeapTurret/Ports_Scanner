@@ -108,12 +108,20 @@ fn main() {
         exit(1);
     }
 
-    let mut k: i32 = 0;
+    println!("Scan report for {}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]);
+
+    let mut closed: u32 = 0;
+    let mut filtered: u32 = 0;
+    let mut errors: u32 = 0;
+
     for i in port[0]..=port[1] {
         match scan_port(ip, i) {
-            Ok(state) => println!("{}: {}.{}.{}.{} {}/tcp {:?}", k, ip[0], ip[1], ip[2], ip[3], i, state),
-            Err(err) => eprintln!("{err}")
+            Ok(PortState::Open) => println!("{i}/tcp Open"),
+            Ok(PortState::Closed) => closed += 1,
+            Ok(PortState::Filtered) => filtered +=1,
+            Err(_err) => errors += 1
         }
-        k += 1;
     }
+
+    println!("{closed} closed, {filtered} filtered, {errors} errors");
 }
