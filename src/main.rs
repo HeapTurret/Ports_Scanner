@@ -83,17 +83,37 @@ fn main() {
         eprintln!("wrong ip format...");
         exit(1);
     }
-
+    
+    // split port range
+    let port_split: Vec<&str> = args[2].split("-").collect();
+    // check the format
+    if port_split.len() != 2 {
+        eprintln!("Error : expected format : '7800-8001'");
+        exit(1);
+    }
+    
     // convert ip and port to usable int
     let mut ip: [u8; 4] = [0,0,0,0];
     for i in 0..4 {
         ip[i] = ip_split[i].parse::<u8>().expect("Invalid IP, each part should be between 0 and 255");
     }
     
-    let port = args[2].parse::<u16>().expect("Invalid port number, expected between 0 and 65535");
+    let mut port: [u16; 2] = [0,0];
+    for i in 0..2 {
+        port[i] = port_split[i].parse::<u16>().expect("Invalid port number, expected between 0 and 65535");
+    }
 
-    match scan_port(ip, port) {
-        Ok(state) => println!("{}.{}.{}.{} {}/tcp {:?}", ip[0], ip[1], ip[2], ip[3], port, state),
-        Err(err) => eprintln!("{err}")
+    if port[0] > port[1] {
+        eprintln!("Error : start port must be lower than or equal to end port");
+        exit(1);
+    }
+
+    let mut k: i32 = 0;
+    for i in port[0]..=port[1] {
+        match scan_port(ip, i) {
+            Ok(state) => println!("{}: {}.{}.{}.{} {}/tcp {:?}", k, ip[0], ip[1], ip[2], ip[3], i, state),
+            Err(err) => eprintln!("{err}")
+        }
+        k += 1;
     }
 }
