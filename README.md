@@ -77,3 +77,9 @@ Currently developing a way to test several ports at one time.
 Only use this tool on authorized machines and environments.  
 Do not use this tool to scan public, school or unknown networks or machines without permission.  
 You can test this tool on your own hardware or network or on dedicated machines on [Root-Me](https://www.root-me.org) or [TryHackMe](https://tryhackme.com/).
+
+## License
+
+Copyright (C) 2026 Matthieu Cleyet-Merle
+
+This project is licensed under the [GNU GPL v3.0 or later](LICENSE).
