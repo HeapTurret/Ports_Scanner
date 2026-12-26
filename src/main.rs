@@ -5,7 +5,6 @@ use std::env;
 use std::process::exit;
 use std::thread;
 use std::thread::JoinHandle;
-//use std::time::Duration;
 use std::sync::{Arc, Mutex};
 
 use crate::scan::{PortState, scan_port};
@@ -13,7 +12,8 @@ use crate::scan::{PortState, scan_port};
 struct Counter {
     closed: u32,
     filtered: u32,
-    errors: u32
+    errors: u32,
+    open: Vec<u16>
 }
 
 fn main() {
@@ -77,6 +77,7 @@ fn main() {
         closed: 0,
         filtered: 0,
         errors:  0,
+        open: vec![]
     }));
 
     for _i in 0..250 {
@@ -98,7 +99,7 @@ fn main() {
 
         { let mut c = counter.lock().unwrap();
         match res_scan {
-            Ok(PortState::Open) => println!("{check_port}/tcp Open"),
+            Ok(PortState::Open) => c.open.push(check_port),
             Ok(PortState::Closed) => c.closed += 1,
             Ok(PortState::Filtered) => c.filtered +=1,
             Err(err) => {
@@ -120,9 +121,12 @@ fn main() {
         j.join().unwrap();
     }
 
-    let closed = counter.lock().unwrap().closed;
-    let filtered = counter.lock().unwrap().filtered;
-    let errors = counter.lock().unwrap().errors;
+    let mut c = counter.lock().unwrap();
+    c.open.sort();
 
-    println!("{closed} closed, {filtered} filtered, {errors} errors");
+    for open_port in &c.open {
+        println!("{open_port}/tcp Open");
+    }
+
+    println!("{} closed, {} filtered, {} errors", c.closed, c.filtered, c.errors);
 }
