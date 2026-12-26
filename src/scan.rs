@@ -12,8 +12,7 @@ pub enum PortState {
     Filtered,
 }
 
-pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
-    
+fn check_ghost(addr: &SockAddrIn, sockfd:i32) -> Result <PortState, Error>{
     let mut local_addr = SockAddrIn {
         sin_family: 0,
         sin_port: 0,
@@ -21,7 +20,21 @@ pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
         sin_zero: [0; 8]
         };
     let mut addr_len: u32 = size_of::<SockAddrIn>() as u32;
+    
+    let res_local_addr = unsafe { getsockname(sockfd, &mut local_addr, &mut addr_len)};
+        if res_local_addr == -1 {
+            return Err(Error::last_os_error())
+        }
+        // TCP self-connect: the kernel picked the target port as our source port
+        else if (local_addr.sin_addr == addr.sin_addr) && (local_addr.sin_port == addr.sin_port){
+            return Ok(PortState::Closed)
+        } else {
+            return Ok(PortState::Open)
+        }
+}
 
+pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
+    
     let fd:i32 = unsafe { socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0) };
 
     if fd == -1 {
@@ -43,6 +56,7 @@ pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
 
     // test connection (port open or not)
     let res_connect: i32 = unsafe { connect( fd, &addr, size_of::<SockAddrIn>() as u32) };
+    //let res_local_addr = unsafe { getsockname(fd, &mut local_addr, &mut addr_len)};
     
     let result = if res_connect == -1 {
         let err = Error::last_os_error();
@@ -63,7 +77,7 @@ pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
                             Err(Error::last_os_error())
                         } else {
                             match answer {
-                                0 => Ok(PortState::Open),
+                                0 => check_ghost(&addr, fd),
                                 ECONNREFUSED => Ok(PortState::Closed),
                                 _ => Err(Error::from_raw_os_error(answer))
                             }
@@ -74,16 +88,7 @@ pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
             _ => Err(err)
         }
     } else {
-        let res_local_addr = unsafe { getsockname(fd, &mut local_addr, &mut addr_len)};
-        if res_local_addr == -1 {
-            Err(Error::last_os_error())
-        }
-        // TCP self-connect: the kernel picked the target port as our source port
-        else if (local_addr.sin_addr == addr.sin_addr) && (local_addr.sin_port == addr.sin_port){
-            Ok(PortState::Closed)
-        } else {
-            Ok(PortState::Open)
-        }
+        check_ghost(&addr, fd)
     };
     
     // close the connection

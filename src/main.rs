@@ -59,7 +59,15 @@ fn main() {
             Ok(PortState::Open) => println!("{i}/tcp Open"),
             Ok(PortState::Closed) => closed += 1,
             Ok(PortState::Filtered) => filtered +=1,
-            Err(_err) => errors += 1
+            Err(err) => {
+                match errors {
+                    0 => {
+                        eprintln!("{i}: {err}");
+                        errors += 1
+                    },
+                    _ => errors += 1
+                }
+            }
         }
     }
 
