@@ -56,7 +56,6 @@ pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Erro
 
     // test connection (port open or not)
     let res_connect: i32 = unsafe { connect( fd, &addr, size_of::<SockAddrIn>() as u32) };
-    //let res_local_addr = unsafe { getsockname(fd, &mut local_addr, &mut addr_len)};
     
     let result = if res_connect == -1 {
         let err = Error::last_os_error();
@@ -64,6 +63,7 @@ pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Erro
             Some(ECONNREFUSED) => Ok(PortState::Closed),
             Some(ETIMEDOUT) => Ok(PortState::Filtered),
             Some(EINPROGRESS) => {
+                // timeout management
                 let poll_res: i32 = unsafe{ poll(&mut poll_fd,1,timeout)};
                 match poll_res {
                     -1 => Err(Error::last_os_error()),

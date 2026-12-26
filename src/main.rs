@@ -70,12 +70,8 @@ fn main() {
 
     println!("Scan report for {}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]);
 
-    /*let mut closed: u32 = 0;
-    let mut filtered: u32 = 0;
-    let mut errors: u32 = 0;*/
-
     let mut handle: Vec<JoinHandle<()>>= vec![];
-    let current_port = Arc::new(Mutex::new(port[0]));
+    let current_port = Arc::new(Mutex::new(port[0] as u32));
 
     let counter = Arc::new(Mutex::new(Counter {
         closed: 0,
@@ -83,17 +79,17 @@ fn main() {
         errors:  0,
     }));
 
-    for _i in 0..4 {
+    for _i in 0..250 {
         let current_port = Arc::clone(&current_port);
         let counter = Arc::clone(&counter);
         let _ = handle.push_mut(thread::spawn(move || {
         loop {
 
             let check_port = {let mut num = {current_port.lock().unwrap()};
-                if *num > port[1] {
+                if *num > port[1] as u32 {
                     break
                 }
-                let temp = *num;
+                let temp = *num as u16;
                 *num += 1;
                 temp
             };
@@ -124,5 +120,9 @@ fn main() {
         j.join().unwrap();
     }
 
-    //println!("{closed} closed, {filtered} filtered, {errors} errors");
+    let closed = counter.lock().unwrap().closed;
+    let filtered = counter.lock().unwrap().filtered;
+    let errors = counter.lock().unwrap().errors;
+
+    println!("{closed} closed, {filtered} filtered, {errors} errors");
 }
