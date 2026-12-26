@@ -11,9 +11,19 @@ fn main() {
     let args: Vec<String> = env::args().collect(); // inline command
 
     // check argument number
-    if args.len() != 3 {
-        eprintln!("this function takes 2 arguments...");
+    if args.len() != 3 && args.len() != 4 {
+        eprintln!("usage: ports_scanner <ip> <port_range> [timeout_ms]\nexample: ports_scanner 192.168.0.2 7990-8003 2000");
         exit(1);
+    }
+
+    let mut timeout: i32 = 1000;
+
+    if args.len() == 4 {
+        timeout = args[3].parse::<i32>().expect("Invalid timeout, expected an int");
+        if timeout <= 0 {
+            eprintln!("Expected a positive integer (timeout should be greater than 0)");
+            exit(1);
+        }
     }
 
     // split the ip
@@ -55,7 +65,7 @@ fn main() {
     let mut errors: u32 = 0;
 
     for i in port[0]..=port[1] {
-        match scan_port(ip, i) {
+        match scan_port(ip, i, timeout) {
             Ok(PortState::Open) => println!("{i}/tcp Open"),
             Ok(PortState::Closed) => closed += 1,
             Ok(PortState::Filtered) => filtered +=1,

@@ -33,7 +33,7 @@ fn check_ghost(addr: &SockAddrIn, sockfd:i32) -> Result <PortState, Error>{
         }
 }
 
-pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
+pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Error>{
     
     let fd:i32 = unsafe { socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0) };
 
@@ -64,7 +64,7 @@ pub fn scan_port(ip: [u8; 4], port: u16) -> Result<PortState, Error>{
             Some(ECONNREFUSED) => Ok(PortState::Closed),
             Some(ETIMEDOUT) => Ok(PortState::Filtered),
             Some(EINPROGRESS) => {
-                let poll_res: i32 = unsafe{ poll(&mut poll_fd,1,1000)};
+                let poll_res: i32 = unsafe{ poll(&mut poll_fd,1,timeout)};
                 match poll_res {
                     -1 => Err(Error::last_os_error()),
                     0 => Ok(PortState::Filtered),
