@@ -3,8 +3,18 @@ mod sys;
 
 use std::env;
 use std::process::exit;
+use std::thread;
+use std::thread::JoinHandle;
+//use std::time::Duration;
+use std::sync::{Arc, Mutex};
 
 use crate::scan::{PortState, scan_port};
+
+struct Counter {
+    closed: u32,
+    filtered: u32,
+    errors: u32
+}
 
 fn main() {
 
@@ -60,26 +70,59 @@ fn main() {
 
     println!("Scan report for {}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]);
 
-    let mut closed: u32 = 0;
+    /*let mut closed: u32 = 0;
     let mut filtered: u32 = 0;
-    let mut errors: u32 = 0;
+    let mut errors: u32 = 0;*/
 
-    for i in port[0]..=port[1] {
-        match scan_port(ip, i, timeout) {
-            Ok(PortState::Open) => println!("{i}/tcp Open"),
-            Ok(PortState::Closed) => closed += 1,
-            Ok(PortState::Filtered) => filtered +=1,
+    let mut handle: Vec<JoinHandle<()>>= vec![];
+    let current_port = Arc::new(Mutex::new(port[0]));
+
+    let counter = Arc::new(Mutex::new(Counter {
+        closed: 0,
+        filtered: 0,
+        errors:  0,
+    }));
+
+    for _i in 0..4 {
+        let current_port = Arc::clone(&current_port);
+        let counter = Arc::clone(&counter);
+        let _ = handle.push_mut(thread::spawn(move || {
+        loop {
+
+            let check_port = {let mut num = {current_port.lock().unwrap()};
+                if *num > port[1] {
+                    break
+                }
+                let temp = *num;
+                *num += 1;
+                temp
+            };
+
+        let res_scan = scan_port(ip, check_port, timeout);
+
+        { let mut c = counter.lock().unwrap();
+        match res_scan {
+            Ok(PortState::Open) => println!("{check_port}/tcp Open"),
+            Ok(PortState::Closed) => c.closed += 1,
+            Ok(PortState::Filtered) => c.filtered +=1,
             Err(err) => {
-                match errors {
+                match c.errors {
                     0 => {
-                        eprintln!("{i}: {err}");
-                        errors += 1
+                        eprintln!("{check_port}: {err}");
+                        c.errors += 1
                     },
-                    _ => errors += 1
+                    _ => c.errors += 1
                 }
             }
         }
+        }
+        }
+        }));
+    };
+
+    for j in handle {
+        j.join().unwrap();
     }
 
-    println!("{closed} closed, {filtered} filtered, {errors} errors");
+    //println!("{closed} closed, {filtered} filtered, {errors} errors");
 }
