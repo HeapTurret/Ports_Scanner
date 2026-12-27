@@ -7,7 +7,7 @@ This project is written in Rust to learn the language and how a scanner like nma
 ## Example
 
 ```
-ports_scanner 127.0.0.1 0-65535 1500
+ports_scanner 127.0.0.1 0-65535 --timeout 1500 --threads 250
 
 Scan report for 127.0.0.1
 6463/tcp Open
@@ -21,7 +21,7 @@ Scan report for 127.0.0.1
 2. Clone the repository: `git clone https://github.com/HeapTurret/Ports_Scanner.git`
 3. Go into the repository: `cd ./Ports_Scanner`
 4. Install: `cargo install --path .`
-5. Run: `ports_scanner 127.0.0.1 0-65535 1500`
+5. Run: `ports_scanner 127.0.0.1 0-65535 --timeout 1500 --threads 250`
 
 
 If this does not work add `~/.cargo/bin` to your path :  
@@ -33,18 +33,19 @@ source ~/.bashrc
 ## Usage
 
 ```
-ports_scanner <ip> <port_range> [timeout_ms]
+ports_scanner <ip> <port_range> [--timeout <ms>] [--threads <n>]
 ```
 Example:
 ```
-ports_scanner 127.0.0.1 0-65535 1500
+ports_scanner 127.0.0.1 0-65535 --timeout 1500 --threads 250
 ```
 
 | Argument | Spec |
 | -------- | ---- |
 | `<ip>`   | IPv4: 192.168.1.1|
 | `<port_range>` | both bounds are included, to scan one port: `8000-8000`|
-| `[timeout_ms]` | default: 1000ms, maximum wait per port |
+| `[--timeout <ms>]` | default: 1000ms, maximum wait per port |
+| `[--threads <n>]`  | default: 100, maximum 1000 |
 
 ## States
 
@@ -61,6 +62,28 @@ Filtered: no answer, the port might be protected (firewall)
 5. `getsockname`: Gives the address (IP and port) used by the socket to communicate with the target, helps find [ghost ports](#ghost-ports)
 6. `close`: Closes the socket, without it, a complete scan would run out of file descriptors (check your own limit with `ulimit -n`)
 
+### Scanning in parallel
+
+Most of the time spent on a port is waiting for an answer, so several threads test different ports at the same time.
+
+They share a single queue, like a ticket dispenser: each thread takes the next port, scans it, saves the result, then comes back for another one. A `Mutex` guarantees that no port is taken twice, and it is released before scanning so threads never wait for each other's ports.
+
+With a fixed share per thread, one of them could get all the filtered ports while the others have nothing left to do. With a shared queue, the work balances itself.
+
+## Performance
+
+Full scan (65536 ports) of a home router on a local network, average of 10 runs measured with [hyperfine](https://github.com/sharkdp/hyperfine):
+
+| Threads | Time | Speedup | Memory |
+| ------- | ---- | ------- | ------ |
+| 4       | 28.3 s | 1x    | 3.5 MiB |
+| 100 (default) | 2.08 s | 13.6x | 3.5 MiB |
+| 250     | 1.26 s | 22.5x | 4.3 MiB |
+| 500     | 0.86 s | 33.1x | 6.4 MiB |
+| 1000    | 0.71 s | 39.9x | 11.0 MiB |
+
+Almost every port answers here, so there is very little waiting.
+
 ## Ghost ports
 When running on my own computer I encountered Open ports that shouldn't be.  
 The kernel selects a temporary port as the source port and sometimes it is the port that is currently tested. The socket connects to itself. To fix that I compare the local address and the target address (for both IP and port), if they are the same we are on a "ghost port" and we count it as "Closed".    
@@ -69,8 +92,9 @@ The kernel selects a temporary port as the source port and sometimes it is the p
 
 ## Limits
 
-This tool only works on IPv4 for TCP and on a 64-bit Linux kernel. It tests the ports one by one so it can be quite long to scan an entire machine (with a timeout of 1000ms it takes 18 hours and 12 minutes if all ports are behind a firewall).
-Currently developing a way to test several ports at one time.
+This tool only works on IPv4 for TCP and on a 64-bit Linux kernel.  
+A complete scan (65536 ports) takes up to 12 minutes with default settings if every ports is filtered.
+
 
 ## Warning
 
