@@ -15,7 +15,7 @@ pub enum PortState {
 
 const HTTP_PROBE: &[u8] = b"HEAD / HTTP/1.0\r\n\r\n";
 
-fn check_ghost(addr: &SockAddrIn, sockfd: i32) -> Result<PortState, Error> {
+fn check_ghost(addr: &SockAddrIn, sockfd: i32, port: u16) -> Result<PortState, Error> {
     let mut local_addr = SockAddrIn {
         sin_family: 0,
         sin_port: 0,
@@ -32,9 +32,8 @@ fn check_ghost(addr: &SockAddrIn, sockfd: i32) -> Result<PortState, Error> {
     else if (local_addr.sin_addr == addr.sin_addr) && (local_addr.sin_port == addr.sin_port) {
         Ok(PortState::Closed)
     } else {
-        //dbg!(read_banner(sockfd));
         Ok(PortState::Open(
-            identify_service(sockfd).map(|n| clean_banner(&n)),
+            identify_service(sockfd, port).map(|n| clean_banner(&n)),
         ))
     }
 }
@@ -68,15 +67,18 @@ fn read_banner(sockfd: i32) -> Option<String> {
     }
 }
 
-fn identify_service(sockfd: i32) -> Option<String> {
+fn identify_service(sockfd: i32, port: u16) -> Option<String> {
     let banner = read_banner(sockfd);
 
     if banner.is_some() {
         banner
     } else {
-        // TODO : fix printer port range
-        unsafe { send(sockfd, HTTP_PROBE.as_ptr(), HTTP_PROBE.len() as u64, 0) };
-        read_banner(sockfd)
+        if (port >= 9100) && (port <= 9107) {
+            banner
+        } else {
+            unsafe { send(sockfd, HTTP_PROBE.as_ptr(), HTTP_PROBE.len() as u64, 0) };
+            read_banner(sockfd)
+        }
     }
 }
 
@@ -138,7 +140,7 @@ pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Erro
                             Err(Error::last_os_error())
                         } else {
                             match answer {
-                                0 => check_ghost(&addr, fd),
+                                0 => check_ghost(&addr, fd, port),
                                 ECONNREFUSED => Ok(PortState::Closed),
                                 _ => Err(Error::from_raw_os_error(answer)),
                             }
@@ -149,7 +151,7 @@ pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Erro
             _ => Err(err),
         }
     } else {
-        check_ghost(&addr, fd)
+        check_ghost(&addr, fd, port)
     };
 
     // close the connection

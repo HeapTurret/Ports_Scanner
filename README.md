@@ -109,10 +109,6 @@ This tool only works on IPv4 for TCP and on a 64-bit Linux kernel.
 A complete scan (65536 ports) takes up to 12 minutes with default settings if every port is filtered.  
 Only services that speak first or understand HTTP can be identified: binary protocols like DNS or SMB are returned without a name. A non-responding service can cost up to 1s of waiting, other ports are not slowed down.  
 
->**Warning:** The scanner sends text to mute services, some printers just print what they get from port 9100. Ports 9100-9107 are not skipped yet.
-
-
-
 ## Warning
 
 Only use this tool on authorized machines and environments.  
