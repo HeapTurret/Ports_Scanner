@@ -28,6 +28,7 @@ unsafe extern "C" {
         optlen: *mut u32,
     ) -> i32;
     pub fn recv(sockfd: i32, buf: *mut u8, size: u64, flags: i32) -> i64;
+    pub fn send(sockfd: i32, buf: *const u8, size: u64, flags: i32) -> i64;
 }
 
 // declare const

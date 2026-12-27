@@ -21,7 +21,10 @@ fn main() {
     let scan_report = run_scan(arguments);
 
     for (open_port, banner) in &scan_report.open {
-        println!("{open_port}/tcp Open {banner:?}");
+        match banner{
+            None => println!("{open_port}/tcp Open"),
+            Some(banner) => println!("{open_port}/tcp Open {banner}"),
+        }
     }
 
     println!(

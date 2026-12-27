@@ -80,7 +80,7 @@ pub fn run_scan(args: Arguments) -> ScanReport {
 
     let c = Arc::into_inner(report).unwrap();
 
-    let mut scan_report = c.into_inner().unwrap();
+    let scan_report = c.into_inner().unwrap();
     //scan_report.open.sort();
     scan_report
 }
