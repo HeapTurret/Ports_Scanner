@@ -78,8 +78,15 @@ fn identify_service(sockfd:i32) -> Option<String> {
 
 fn clean_banner(banner:&str) -> String {
     let mut line = banner.lines();
-    let current_line = line.next().unwrap_or("");
-    current_line.chars().filter(|c| !c.is_control()).collect()
+    let mut choice = line.next().unwrap_or("");
+    
+    for line in banner.lines() {
+        if let Some(current_line) = line.strip_prefix("Server: "){
+            choice = current_line;
+            break;
+        }
+    }
+    choice.chars().filter(|c| !c.is_control()).collect()
 }
 
 pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Error> {
