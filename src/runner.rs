@@ -1,9 +1,9 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::thread::JoinHandle;
 use std::thread::sleep;
 use std::time::Duration;
-use std::collections::BTreeMap;
 
 use crate::args::Arguments;
 use crate::scan::{PortState, scan_port};
@@ -46,7 +46,9 @@ pub fn run_scan(args: Arguments) -> ScanReport {
                 {
                     let mut c = report.lock().unwrap();
                     match res_scan {
-                        Ok(PortState::Open(banner)) => {c.open.insert(check_port, banner);},
+                        Ok(PortState::Open(banner)) => {
+                            c.open.insert(check_port, banner);
+                        }
                         Ok(PortState::Closed) => c.closed += 1,
                         Ok(PortState::Filtered) => c.filtered += 1,
                         Err(err) => match c.errors {

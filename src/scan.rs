@@ -1,8 +1,9 @@
 use std::io::Error;
 
 use crate::sys::{
-    AF_INET, ECONNREFUSED, EINPROGRESS, ETIMEDOUT, POLLOUT, POLLIN, Pollfd, SO_ERROR, SOCK_NONBLOCK, BANNER_SIZE,
-    SOCK_STREAM, SOL_SOCKET, SockAddrIn, close, connect, getsockname, getsockopt, poll, socket, recv, send,
+    AF_INET, BANNER_SIZE, ECONNREFUSED, EINPROGRESS, ETIMEDOUT, POLLIN, POLLOUT, Pollfd, SO_ERROR,
+    SOCK_NONBLOCK, SOCK_STREAM, SOL_SOCKET, SockAddrIn, close, connect, getsockname, getsockopt,
+    poll, recv, send, socket,
 };
 
 #[derive(Debug)]
@@ -12,7 +13,7 @@ pub enum PortState {
     Filtered,
 }
 
-const HTTP_PROBE:&[u8] = b"HEAD / HTTP/1.0\r\n\r\n";
+const HTTP_PROBE: &[u8] = b"HEAD / HTTP/1.0\r\n\r\n";
 
 fn check_ghost(addr: &SockAddrIn, sockfd: i32) -> Result<PortState, Error> {
     let mut local_addr = SockAddrIn {
@@ -32,12 +33,14 @@ fn check_ghost(addr: &SockAddrIn, sockfd: i32) -> Result<PortState, Error> {
         Ok(PortState::Closed)
     } else {
         //dbg!(read_banner(sockfd));
-        Ok(PortState::Open(identify_service(sockfd).map(|n| clean_banner(&n))))
+        Ok(PortState::Open(
+            identify_service(sockfd).map(|n| clean_banner(&n)),
+        ))
     }
 }
 
-fn read_banner(sockfd:i32) -> Option<String> {
-    let timeout:i32 = 500;
+fn read_banner(sockfd: i32) -> Option<String> {
+    let timeout: i32 = 500;
     let mut buf = [0; BANNER_SIZE as usize];
     let size = BANNER_SIZE;
 
@@ -52,7 +55,7 @@ fn read_banner(sockfd:i32) -> Option<String> {
         -1 => None,
         0 => None,
         _ => {
-            let res = unsafe { recv(sockfd, buf.as_mut_ptr(), size, 0)};
+            let res = unsafe { recv(sockfd, buf.as_mut_ptr(), size, 0) };
             if res <= 0 {
                 None
             } else {
@@ -65,23 +68,24 @@ fn read_banner(sockfd:i32) -> Option<String> {
     }
 }
 
-fn identify_service(sockfd:i32) -> Option<String> {
+fn identify_service(sockfd: i32) -> Option<String> {
     let banner = read_banner(sockfd);
 
     if banner.is_some() {
         banner
     } else {
-        unsafe {send(sockfd, HTTP_PROBE.as_ptr(), HTTP_PROBE.len() as u64, 0)};
+        // TODO : fix printer port range
+        unsafe { send(sockfd, HTTP_PROBE.as_ptr(), HTTP_PROBE.len() as u64, 0) };
         read_banner(sockfd)
     }
 }
 
-fn clean_banner(banner:&str) -> String {
+fn clean_banner(banner: &str) -> String {
     let mut line = banner.lines();
     let mut choice = line.next().unwrap_or("");
-    
+
     for line in banner.lines() {
-        if let Some(current_line) = line.strip_prefix("Server: "){
+        if let Some(current_line) = line.strip_prefix("Server: ") {
             choice = current_line;
             break;
         }
@@ -156,7 +160,6 @@ pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Erro
     result
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    fn removes_escape_sequences_server(){
+    fn removes_escape_sequences_server() {
         let result = clean_banner("HTTP/1.0 200 OK\r\nServer: \x1b[31mnginx\r\n\r\n");
         assert_eq!(result, "[31mnginx")
     }
