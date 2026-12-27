@@ -3,7 +3,7 @@ pub struct SockAddrIn {
     pub sin_family: u16,
     pub sin_port: u16,
     pub sin_addr: u32,
-    pub sin_zero: [u8; 8]
+    pub sin_zero: [u8; 8],
 }
 
 #[repr(C)]
@@ -15,12 +15,18 @@ pub struct Pollfd {
 
 // declare system function (in C)
 unsafe extern "C" {
-    pub fn socket(domain:i32, socket_type:i32, protocol:i32) -> i32;
-    pub fn connect(sockfd:i32, addr: *const SockAddrIn, addrlen:u32) -> i32;
-    pub fn close(fd:i32) -> i32;
-    pub fn getsockname(sockfd:i32, addr: *mut SockAddrIn, addrlen: *mut u32) -> i32;
-    pub fn poll(fds:*mut Pollfd, nfds: u64, timeout:i32) -> i32;
-    pub fn getsockopt(sockfd:i32, level:i32, optname:i32, optval: *mut i32, optlen: *mut u32) -> i32;
+    pub fn socket(domain: i32, socket_type: i32, protocol: i32) -> i32;
+    pub fn connect(sockfd: i32, addr: *const SockAddrIn, addrlen: u32) -> i32;
+    pub fn close(fd: i32) -> i32;
+    pub fn getsockname(sockfd: i32, addr: *mut SockAddrIn, addrlen: *mut u32) -> i32;
+    pub fn poll(fds: *mut Pollfd, nfds: u64, timeout: i32) -> i32;
+    pub fn getsockopt(
+        sockfd: i32,
+        level: i32,
+        optname: i32,
+        optval: *mut i32,
+        optlen: *mut u32,
+    ) -> i32;
 }
 
 // declare const
