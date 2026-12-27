@@ -27,6 +27,7 @@ unsafe extern "C" {
         optval: *mut i32,
         optlen: *mut u32,
     ) -> i32;
+    pub fn recv(sockfd: i32, buf: *mut u8, size: u64, flags: i32) -> i64;
 }
 
 // declare const
@@ -37,5 +38,7 @@ pub const ETIMEDOUT: i32 = 110;
 pub const SOCK_NONBLOCK: i32 = 2048;
 pub const EINPROGRESS: i32 = 115;
 pub const POLLOUT: i16 = 4;
+pub const POLLIN: i16 = 1;
 pub const SO_ERROR: i32 = 4;
 pub const SOL_SOCKET: i32 = 1;
+pub const BANNER_SIZE: u64 = 1024;

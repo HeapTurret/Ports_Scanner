@@ -1,8 +1,8 @@
 use std::io::Error;
 
 use crate::sys::{
-    AF_INET, ECONNREFUSED, EINPROGRESS, ETIMEDOUT, POLLOUT, Pollfd, SO_ERROR, SOCK_NONBLOCK,
-    SOCK_STREAM, SOL_SOCKET, SockAddrIn, close, connect, getsockname, getsockopt, poll, socket,
+    AF_INET, ECONNREFUSED, EINPROGRESS, ETIMEDOUT, POLLOUT, POLLIN, Pollfd, SO_ERROR, SOCK_NONBLOCK, BANNER_SIZE,
+    SOCK_STREAM, SOL_SOCKET, SockAddrIn, close, connect, getsockname, getsockopt, poll, socket, recv,
 };
 
 #[derive(Debug)]
@@ -29,7 +29,37 @@ fn check_ghost(addr: &SockAddrIn, sockfd: i32) -> Result<PortState, Error> {
     else if (local_addr.sin_addr == addr.sin_addr) && (local_addr.sin_port == addr.sin_port) {
         Ok(PortState::Closed)
     } else {
+        dbg!(read_banner(sockfd));
         Ok(PortState::Open)
+    }
+}
+
+fn read_banner(sockfd:i32) -> Option<String> {
+    let timeout:i32 = 500;
+    let mut buf = [0; BANNER_SIZE as usize];
+    let size = BANNER_SIZE;
+
+    let mut poll_fd = Pollfd {
+        fd: sockfd,
+        events: POLLIN,
+        revents: 0,
+    };
+    let poll_res: i32 = unsafe { poll(&mut poll_fd, 1, timeout) };
+
+    match poll_res {
+        -1 => None,
+        0 => None,
+        _ => {
+            let res = unsafe { recv(sockfd, buf.as_mut_ptr(), size, 0)};
+            if res <= 0 {
+                None
+            } else {
+                let res = res as usize;
+                let banner = &buf[0..res];
+                let banner_read = String::from_utf8_lossy(banner).to_string();
+                Some(banner_read)
+            }
+        }
     }
 }
 
