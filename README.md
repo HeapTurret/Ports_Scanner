@@ -1,6 +1,6 @@
 # Ports_Scanner
 
-Ports_Scanner is a tool to scan the TCP ports of a machine using its IP. This tool works on Linux talking to the kernel using hand-declared system calls.
+Ports_Scanner is a tool to scan the TCP ports of a machine using its IP and identify the services behind them. This tool works on Linux talking to the kernel using hand-declared system calls.
 This tool does not use any external crate.
 This project is written in Rust to learn the language and how a scanner like nmap works.
 
@@ -10,9 +10,10 @@ This project is written in Rust to learn the language and how a scanner like nma
 ports_scanner 127.0.0.1 0-65535 --timeout 1500 --threads 250
 
 Scan report for 127.0.0.1
-6463/tcp Open
-8000/tcp Open
-65534 closed, 0 filtered, 0 errors
+22/tcp Open SSH-2.0-OpenSSH_10.6
+6463/tcp Open HTTP/1.1 404 Not Found
+8000/tcp Open SimpleHTTP/0.6 Python/3.14.10
+65533 closed, 0 filtered, 0 errors
 ```
 
 ## Installation
@@ -60,7 +61,9 @@ Filtered: no answer, the port might be protected (firewall)
 3. `poll`: Waits for the target's response (good or bad) or a timeout (`Filtered`)
 4. `getsockopt`: If there's a response, tells whether the connection succeeded or why it failed
 5. `getsockname`: Gives the address (IP and port) used by the socket to communicate with the target, helps find [ghost ports](#ghost-ports)
-6. `close`: Closes the socket, without it, a complete scan would run out of file descriptors (check your own limit with `ulimit -n`)
+6. `recv`: Reads the banner sent by the program listening on the port
+7. `send`: If the program does not speak first, sends an HTTP request then listens for the answer with `recv`
+8. `close`: Closes the socket, without it, a complete scan would run out of file descriptors (check your own limit with `ulimit -n`)
 
 ### Scanning in parallel
 
@@ -69,6 +72,15 @@ Most of the time spent on a port is waiting for an answer, so several threads te
 They share a single queue, like a ticket dispenser: each thread takes the next port, scans it, saves the result, then comes back for another one. A `Mutex` guarantees that no port is taken twice, and it is released before scanning so threads never wait for each other's ports.
 
 With a fixed share per thread, one of them could get all the filtered ports while the others have nothing left to do. With a shared queue, the work balances itself.
+
+### Service detection
+
+When a port is open it means that there is a program listening on it. In order to know which program it is, the scanner needs to listen first because some programs speak spontaneously.  
+
+Using `poll` the detection service waits and if there is no answer, it sends an HTTP request to ask "who is it". The scanner keeps the `Server` header if there is one, otherwise the first line.
+
+A banner is chosen by the scanned machine, so it cannot be trusted: escape sequences could erase lines of the report or change the terminal's colors. Control characters are therefore removed before anything is displayed.
+
 
 ## Performance
 
@@ -83,6 +95,7 @@ Full scan (65536 ports) of a home router on a local network, average of 10 runs 
 | 1000    | 0.71 s | 39.9x | 11.0 MiB |
 
 Almost every port answers here, so there is very little waiting.
+>measured with v0.4.0, before service detection
 
 ## Ghost ports
 When running on my own computer I encountered Open ports that shouldn't be.  
@@ -93,7 +106,11 @@ The kernel selects a temporary port as the source port and sometimes it is the p
 ## Limits
 
 This tool only works on IPv4 for TCP and on a 64-bit Linux kernel.  
-A complete scan (65536 ports) takes up to 12 minutes with default settings if every ports is filtered.
+A complete scan (65536 ports) takes up to 12 minutes with default settings if every port is filtered.  
+Only services that speak first or understand HTTP can be identified: binary protocols like DNS or SMB are returned without a name. A non-responding service can cost up to 1s of waiting, other ports are not slowed down.  
+
+>**Warning:** The scanner sends text to mute services, some printers just print what they get from port 9100. Ports 9100-9107 are not skipped yet.
+
 
 
 ## Warning
