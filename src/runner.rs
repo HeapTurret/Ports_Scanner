@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::thread::JoinHandle;
+use std::thread::sleep;
+use std::time::Duration;
 
 use crate::args::Arguments;
 use crate::scan::{PortState, scan_port};
@@ -48,7 +50,7 @@ pub fn run_scan(args: Arguments) -> ScanReport {
                         Ok(PortState::Filtered) => c.filtered += 1,
                         Err(err) => match c.errors {
                             0 => {
-                                eprintln!("{check_port}: {err}");
+                                eprintln!("\r\x1b[2K{check_port}: {err}");
                                 c.errors += 1
                             }
                             _ => c.errors += 1,
@@ -58,6 +60,18 @@ pub fn run_scan(args: Arguments) -> ScanReport {
             }
         }));
     }
+
+    let total = args.ports[1] as u32 - args.ports[0] as u32 + 1;
+
+    while !handle.iter().all(|h| h.is_finished()) {
+        let done = {
+            let r = report.lock().unwrap();
+            r.open.len() as u32 + r.closed + r.filtered + r.errors
+        };
+        eprint!("\r{done}/{total} ({} %)", done * 100 / total);
+        sleep(Duration::from_millis(100));
+    }
+    eprint!("\r\x1b[2K");
 
     for j in handle {
         j.join().unwrap();
