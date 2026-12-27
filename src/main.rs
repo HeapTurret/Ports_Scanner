@@ -31,7 +31,9 @@ fn main() {
                                 "--threads".to_string()];
 
     let mut timeout: i32 = 1000;
+    let mut timeout_status: bool = false;
     let mut n_thread: i32 = 100;
+    let mut thread_status: bool = false;
 
     let mut data = args.iter().skip(3);
     while let Some(argument) = data.next() {
@@ -45,20 +47,22 @@ fn main() {
                 if value <= 0 {
                     eprintln!("Invalid timeout: expect a positive integer");
                     exit(1);
-                } else if timeout != 1000 {
+                } else if timeout_status {
                     eprintln!("--timeout given more than once");
                     exit(1);
                 }
                 timeout = value;
+                timeout_status = true;
             } else if *argument == arg_tab[1] {
                 if (value <= 0) || (value > 1000) {
                     eprintln!("Invalid thread number: expected a number between 1 and 1000");
                     exit(1);
-                } else if n_thread != 100 {
+                } else if thread_status {
                     eprintln!("--threads given more than once");
                     exit(1);
                 }
                 n_thread = value;
+                thread_status = true;
             }
         }
     }
