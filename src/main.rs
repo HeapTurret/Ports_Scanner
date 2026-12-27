@@ -1,6 +1,7 @@
 mod scan;
 mod sys;
 
+use std::cmp::min;
 use std::env;
 use std::process::exit;
 use std::thread;
@@ -21,18 +22,44 @@ fn main() {
     let args: Vec<String> = env::args().collect(); // inline command
 
     // check argument number
-    if args.len() != 3 && args.len() != 4 {
-        eprintln!("usage: ports_scanner <ip> <port_range> [timeout_ms]\nexample: ports_scanner 192.168.0.2 7990-8003 2000");
+    if args.len() < 3 {
+        eprintln!("usage: ports_scanner <ip> <port_range> [--timeout <ms>] [--threads <n>]\nexample: ports_scanner 192.168.0.2 7990-8003 --timeout 1500 --threads 250");
         exit(1);
     }
 
-    let mut timeout: i32 = 1000;
+    let arg_tab: [String; 2] = ["--timeout".to_string(),
+                                "--threads".to_string()];
 
-    if args.len() == 4 {
-        timeout = args[3].parse::<i32>().expect("Invalid timeout, expected an int");
-        if timeout <= 0 {
-            eprintln!("Expected a positive integer (timeout should be greater than 0)");
+    let mut timeout: i32 = 1000;
+    let mut n_thread: i32 = 100;
+
+    let mut data = args.iter().skip(3);
+    while let Some(argument) = data.next() {
+        if !arg_tab.contains(&argument) {
+            eprintln!("Invalid argument\nusage: ports_scanner <ip> <port_range> [--timeout <ms>] [--threads <n>]\nexample: ports_scanner 192.168.0.2 7990-8003 --timeout 1500 --threads 250");
             exit(1);
+        } else {
+            let value = data.next().expect("Missing value").parse::<i32>().expect("Expected an integer");
+
+            if *argument == arg_tab[0] {
+                if value <= 0 {
+                    eprintln!("Invalid timeout: expect a positive integer");
+                    exit(1);
+                } else if timeout != 1000 {
+                    eprintln!("--timeout given more than once");
+                    exit(1);
+                }
+                timeout = value;
+            } else if *argument == arg_tab[1] {
+                if (value <= 0) || (value > 1000) {
+                    eprintln!("Invalid thread number: expected a number between 1 and 1000");
+                    exit(1);
+                } else if n_thread != 100 {
+                    eprintln!("--threads given more than once");
+                    exit(1);
+                }
+                n_thread = value;
+            }
         }
     }
 
@@ -66,6 +93,8 @@ fn main() {
     if port[0] > port[1] {
         eprintln!("Error : start port must be lower than or equal to end port");
         exit(1);
+    } else {
+        n_thread = min(port[1] as i32 -port[0] as i32 +1, n_thread);
     }
 
     println!("Scan report for {}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]);
@@ -80,7 +109,7 @@ fn main() {
         open: vec![]
     }));
 
-    for _i in 0..250 {
+    for _i in 0..n_thread {
         let current_port = Arc::clone(&current_port);
         let counter = Arc::clone(&counter);
         let _ = handle.push_mut(thread::spawn(move || {
