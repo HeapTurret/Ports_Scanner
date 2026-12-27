@@ -155,3 +155,45 @@ pub fn scan_port(ip: [u8; 4], port: u16, timeout: i32) -> Result<PortState, Erro
 
     result
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_banner_ssh() {
+        let result = clean_banner("SSH-2.0-Test\r\n");
+        assert_eq!(result, "SSH-2.0-Test");
+    }
+
+    #[test]
+    fn clean_banner_server() {
+        let result = clean_banner("HTTP/1.0 200 OK\r\nServer: nginx\r\nDate: x\r\n\r\n");
+        assert_eq!(result, "nginx");
+    }
+
+    #[test]
+    fn clean_banner_first_line() {
+        let result = clean_banner("HTTP/1.0 200 OK\r\nDate: x\r\n\r\n");
+        assert_eq!(result, "HTTP/1.0 200 OK");
+    }
+
+    #[test]
+    fn removes_escape_sequences() {
+        let result = clean_banner("\x1b[31mROUGE\r\n");
+        assert_eq!(result, "[31mROUGE");
+    }
+
+    #[test]
+    fn removes_escape_sequences_server(){
+        let result = clean_banner("HTTP/1.0 200 OK\r\nServer: \x1b[31mnginx\r\n\r\n");
+        assert_eq!(result, "[31mnginx")
+    }
+
+    #[test]
+    fn clean_banner_empty() {
+        let result = clean_banner("");
+        assert_eq!(result, "");
+    }
+}
