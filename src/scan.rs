@@ -7,7 +7,7 @@ use crate::sys::{
 
 #[derive(Debug)]
 pub enum PortState {
-    Open,
+    Open(Option<String>),
     Closed,
     Filtered,
 }
@@ -29,8 +29,8 @@ fn check_ghost(addr: &SockAddrIn, sockfd: i32) -> Result<PortState, Error> {
     else if (local_addr.sin_addr == addr.sin_addr) && (local_addr.sin_port == addr.sin_port) {
         Ok(PortState::Closed)
     } else {
-        dbg!(read_banner(sockfd));
-        Ok(PortState::Open)
+        //dbg!(read_banner(sockfd));
+        Ok(PortState::Open(read_banner(sockfd)))
     }
 }
 

@@ -3,6 +3,7 @@ use std::thread;
 use std::thread::JoinHandle;
 use std::thread::sleep;
 use std::time::Duration;
+use std::collections::BTreeMap;
 
 use crate::args::Arguments;
 use crate::scan::{PortState, scan_port};
@@ -11,7 +12,7 @@ pub struct ScanReport {
     pub closed: u32,
     pub filtered: u32,
     pub errors: u32,
-    pub open: Vec<u16>,
+    pub open: BTreeMap<u16, Option<String>>,
 }
 
 pub fn run_scan(args: Arguments) -> ScanReport {
@@ -22,7 +23,7 @@ pub fn run_scan(args: Arguments) -> ScanReport {
         closed: 0,
         filtered: 0,
         errors: 0,
-        open: vec![],
+        open: BTreeMap::new(),
     }));
 
     for _i in 0..args.threads {
@@ -45,7 +46,7 @@ pub fn run_scan(args: Arguments) -> ScanReport {
                 {
                     let mut c = report.lock().unwrap();
                     match res_scan {
-                        Ok(PortState::Open) => c.open.push(check_port),
+                        Ok(PortState::Open(banner)) => {c.open.insert(check_port, banner);},
                         Ok(PortState::Closed) => c.closed += 1,
                         Ok(PortState::Filtered) => c.filtered += 1,
                         Err(err) => match c.errors {
@@ -80,6 +81,6 @@ pub fn run_scan(args: Arguments) -> ScanReport {
     let c = Arc::into_inner(report).unwrap();
 
     let mut scan_report = c.into_inner().unwrap();
-    scan_report.open.sort();
+    //scan_report.open.sort();
     scan_report
 }
